@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 :: ==============================================================================
-:: AREA DE CONFIGURACAO (Modificar estes valores antes de executar/entregar)
+:: AREA DE CONFIGURACAO
 :: ==============================================================================
 
 :: 1. Caminho do arquivo properties local
@@ -13,94 +13,69 @@ set "url_base=https://your-instance.invgate.net"
 set "client_id=YOUR_CLIENT_ID"
 set "client_secret=YOUR_CLIENT_SECRET"
 
-:: 3. IDs dos Custom Fields no InvGate
-set "custom_field_id1=01"
-set "custom_field_id2=02"
+:: 3. IDs dos Custom Fields no InvGate (Substitua pelos IDs reais do seu ambiente)
+set "id_field_Boardpass=01"
+set "id_field_Bagtag=02"
+set "id_field_ATB_TK180=03"
+set "id_field_BTP_TK180=04"
+set "id_field_Timestamp=05"
 
 :: ==============================================================================
-:: FIM DA AREA DE CONFIGURACAO - (Nao modificar o codigo daqui em diante)
-:: ==============================================================================
-
-:: ==============================================================================
-:: MODO DEBUG (Verifica se foi passado o parametro -d)
+:: MODO DEBUG
 :: ==============================================================================
 set "DEBUG="
 if /I "%~1"=="-d" (
     set "DEBUG=1"
-    echo [DEBUG] Iniciando script em modo Debug...
-    echo [DEBUG] Variaveis carregadas: Instancia=%url_base% ^| Arquivo=%properties_file%
+    echo [DEBUG] Modo Debug Ativado.
 )
 
 :: ==============================================================================
-:: SECAO 1: EXTRACAO DE DADOS LOCAIS (Busca condicional)
+:: SECAO 1: EXTRACAO DE DADOS E TIMESTAMP
 :: ==============================================================================
 
-set "field_value1="
-set "field_value2="
+:: Definir valores padrão
+set "val_Boardpass=Sem Data"
+set "val_Bagtag=Sem Data"
+set "val_ATB_TK180=Sem Data"
+set "val_BTP_TK180=Sem Data"
 
-if defined DEBUG echo [DEBUG] Buscando dados em: %properties_file%
+:: Gerar Timestamp (Formato: YYYY-MM-DD HH:mm:ss)
+for /f "usebackq delims=" %%t in (`powershell -command "Get-Date -Format 'yyyy-MM-dd'"`) do (
+    set "val_Timestamp=%%t"
+)
 
 if exist "%properties_file%" (
-    
-    :: Opcao 1: Boardpass
-    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_Boardpass.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do (
-        set "field_value1=%%v"
-        set "field_value2=Boardpass"
-    )
-    
-    :: Opcao 2: Bagtag (So busca se nao encontrou o anterior)
-    if "!field_value1!"=="" (
-        for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_Bagtag.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do (
-            set "field_value1=%%v"
-            set "field_value2=Bagtag"
-        )
-    )
+    if defined DEBUG echo [DEBUG] Lendo arquivo: %properties_file%
 
-    :: Opcao 3: ATB-TK180 (So busca se nao encontrou os anteriores)
-    if "!field_value1!"=="" (
-        for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_ATB-TK180.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do (
-            set "field_value1=%%v"
-            set "field_value2=ATB=TK180"
-        )
-    )
+    :: Busca para Boardpass
+    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_Boardpass.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_Boardpass=%%v"
 
-    :: Opcao 4: BTP-TK180 (So busca se nao encontrou os anteriores)
-    if "!field_value1!"=="" (
-        for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_BTP-TK180.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do (
-            set "field_value1=%%v"
-            set "field_value2=BTP-TK180"
-        )
-    )
+    :: Busca para Bagtag
+    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_Bagtag.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_Bagtag=%%v"
 
-    if defined DEBUG echo [DEBUG] Valores extraidos - Key1: !field_value1! ^| Key2: !field_value2!
-) else (
-    if defined DEBUG echo [DEBUG] ERRO: Nao foi encontrado o arquivo %properties_file%
+    :: Busca para ATB-TK180
+    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_ATB-TK180.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_ATB_TK180=%%v"
+
+    :: Busca para BTP-TK180
+    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_BTP-TK180.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_BTP_TK180=%%v"
 )
 
-:: Encerrar a execucao se nao foi encontrada nenhuma das chaves
-if "!field_value1!"=="" (
-    if defined DEBUG echo [DEBUG] SAINDO: Nao foi encontrada nenhuma das chaves no arquivo.
-    exit /b
+if defined DEBUG (
+    echo [DEBUG] Boardpass: !val_Boardpass!
+    echo [DEBUG] Bagtag:    !val_Bagtag!
+    echo [DEBUG] ATB:       !val_ATB_TK180!
+    echo [DEBUG] BTP:       !val_BTP_TK180!
+    echo [DEBUG] Time:      !val_Timestamp!
 )
 
 :: ==============================================================================
-:: SECAO 2: IDENTIFICACAO DO SISTEMA
+:: SECAO 2: IDENTIFICACAO DO SISTEMA E AUTENTICACAO
 :: ==============================================================================
 
 set "hostname=%COMPUTERNAME%"
+for /f "usebackq delims=" %%s in (`powershell -command "(Get-CimInstance Win32_Bios).SerialNumber.Trim()" 2^>nul`) do set "serial_number=%%s"
 
-for /f "usebackq delims=" %%s in (`powershell -command "(Get-CimInstance Win32_Bios).SerialNumber.Trim()" 2^>nul`) do (
-    set "serial_number=%%s"
-)
-
-if defined DEBUG echo [DEBUG] Dados do equipamento - Hostname: %hostname% ^| Serial: !serial_number!
-
-:: ==============================================================================
-:: SECAO 3: AUTENTICACAO OAUTH2
-:: ==============================================================================
-
-if defined DEBUG echo [DEBUG] Solicitando token de autenticacao OAuth2...
-
+:: Obter Token OAuth2
 for /f "delims=" %%a in ('curl -s --location "%url_base%/oauth2/token/" ^
     --header "Content-Type: application/x-www-form-urlencoded" ^
     --data-urlencode "client_id=%client_id%" ^
@@ -110,94 +85,54 @@ for /f "delims=" %%a in ('curl -s --location "%url_base%/oauth2/token/" ^
     set "token=%%a"
 )
 
-:: Sair se a autenticacao falhar
 if "!token!"=="" (
-    if defined DEBUG echo [DEBUG] SAINDO: Falha na autenticacao ^(Token vazio^). Verifique o Client ID e Secret.
+    if defined DEBUG echo [DEBUG] Erro de Autenticacao.
     exit /b
-) else (
-    if defined DEBUG echo [DEBUG] Token obtido com sucesso.
 )
 
 :: ==============================================================================
-:: SECAO 4: BUSCA DE ATIVOS (BUSCA DE CI)
+:: SECAO 3: LOCALIZAR ID DO ATIVO (CI)
 :: ==============================================================================
 
 set "id_ci="
-
-:: Passo A: Tentar encontrar o ativo pelo Serial Number
-if not "!serial_number!"=="" (
-    if defined DEBUG echo [DEBUG] Buscando Ativo por Serial Number...
-    set "full_url=%url_base%/public-api/assets-lite/?serial=!serial_number!"
-    for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorization: Bearer !token!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { write-host 'EMPTY' }"') do (
-        set "res=%%i"
-        if not "!res!"=="EMPTY" set "id_ci=!res!"
-    )
+set "full_url=%url_base%/public-api/assets-lite/?serial=!serial_number!"
+for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorization: Bearer !token!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { write-host 'EMPTY' }"') do (
+    set "res=%%i"
+    if not "!res!"=="EMPTY" set "id_ci=!res!"
 )
 
-:: Passo B: Se a busca por Serial falhar, tentar encontrar o ativo pelo Hostname
 if "!id_ci!"=="" (
-    if defined DEBUG echo [DEBUG] Ativo nao encontrado por Serial. Buscando por Hostname...
-    set "full_url=%url_base%/public-api/assets-lite/?name=%hostname%"
-    for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorization: Bearer !token!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { write-host 'EMPTY' }"') do (
-        set "res=%%i"
-        if not "!res!"=="EMPTY" set "id_ci=!res!"
-    )
-)
-
-:: Encerrar se o ativo nao for encontrado no CMDB
-if "!id_ci!"=="" (
-    if defined DEBUG echo [DEBUG] SAINDO: O Ativo nao foi encontrado no CMDB nem por Serial nem por Hostname.
+    if defined DEBUG echo [DEBUG] Ativo nao localizado.
     exit /b
-) else (
-    if defined DEBUG echo [DEBUG] Ativo encontrado! CI ID: !id_ci!
 )
 
 :: ==============================================================================
-:: SECAO 5: SINCRONIZACAO DE DADOS (POST)
+:: SECAO 4: ENVIO DOS DADOS (LOOP PARA 5 CAMPOS)
 :: ==============================================================================
 
-if defined DEBUG (
-    echo [DEBUG] Iniciando envio de dados ao InvGate...
-    
-    :: --- POST 1: Custom Field 1 ---
-    echo [DEBUG] Enviando Dado 1...
-    echo [DEBUG] Payload 1: {"custom_field_id": %custom_field_id1%, "ci_id": !id_ci!, "ci_type": "computer", "value": "!field_value1!"}
-    
-    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
-      -H "accept: application/json" ^
-      -H "Content-Type: application/json" ^
-      -H "Authorization: Bearer !token!" ^
-      -d "{\"custom_field_id\": %custom_field_id1%, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!field_value1!\"}"
-      
-    echo.
-    
-    :: --- POST 2: Custom Field 2 ---
-    echo [DEBUG] Enviando Dado 2...
-    echo [DEBUG] Payload 2: {"custom_field_id": %custom_field_id2%, "ci_id": !id_ci!, "ci_type": "computer", "value": "!field_value2!"}
-    
-    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
-      -H "accept: application/json" ^
-      -H "Content-Type: application/json" ^
-      -H "Authorization: Bearer !token!" ^
-      -d "{\"custom_field_id\": %custom_field_id2%, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!field_value2!\"}"
-      
-    echo.
-    echo [DEBUG] Processo finalizado.
+:: Mapeamento de IDs e Valores para o loop
+:: O formato e "ID_DO_CAMPO:VALOR"
+for %%A in (
+    "%id_field_Boardpass%:%val_Boardpass%"
+    "%id_field_Bagtag%:%val_Bagtag%"
+    "%id_field_ATB_TK180%:%val_ATB_TK180%"
+    "%id_field_BTP_TK180%:%val_BTP_TK180%"
+    "%id_field_Timestamp%:%val_Timestamp%"
+) do (
+    for /f "tokens=1,2 delims=:" %%G in (%%A) do (
+        set "f_id=%%G"
+        set "f_val=%%H"
 
-) else (
+        if defined DEBUG echo [DEBUG] Enviando Campo !f_id! com valor !f_val!...
 
-    :: --- Execucao Silenciosa ---
-    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
-      -H "accept: application/json" ^
-      -H "Content-Type: application/json" ^
-      -H "Authorization: Bearer !token!" ^
-      -d "{\"custom_field_id\": %custom_field_id1%, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!field_value1!\"}" >nul 2>&1
-
-    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
-      -H "accept: application/json" ^
-      -H "Content-Type: application/json" ^
-      -H "Authorization: Bearer !token!" ^
-      -d "{\"custom_field_id\": %custom_field_id2%, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!field_value2!\"}" >nul 2>&1
+        curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
+            -H "accept: application/json" ^
+            -H "Content-Type: application/json" ^
+            -H "Authorization: Bearer !token!" ^
+            -d "{\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}" >nul
+            
+    )
 )
 
+if defined DEBUG echo [DEBUG] Processo concluido com sucesso.
 exit /b
