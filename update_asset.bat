@@ -82,9 +82,7 @@ if defined DEBUG (
 set "hostname=%COMPUTERNAME%"
 for /f "usebackq delims=" %%s in (`powershell -command "(Get-CimInstance Win32_Bios).SerialNumber.Trim()" 2^>nul`) do set "serial_number=%%s"
 
-if defined DEBUG (
-    echo [DEBUG] Hostname : !hostname!
-)
+if defined DEBUG echo [DEBUG] Hostname : !hostname!
 
 :: Obter Token OAuth2 do InvGate
 for /f "delims=" %%a in ('curl -s --location "%url_base%/oauth2/token/" ^
@@ -96,9 +94,7 @@ for /f "delims=" %%a in ('curl -s --location "%url_base%/oauth2/token/" ^
     set "token=%%a"
 )
 
-if defined DEBUG (
-    echo [DEBUG] Autenticando ...
-)
+if defined DEBUG echo [DEBUG] Autenticando ...
 
 if "!token!"=="" (
     if defined DEBUG echo [DEBUG] Erro de Autenticacao no InvGate. Abortando.
@@ -116,10 +112,7 @@ for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorizatio
     if not "!res!"=="EMPTY" set "id_ci=!res!"
 )
 
-if defined DEBUG (
-    echo [DEBUG] Localizando CI ...
-    echo [DEBUG] CI ID : !id_ci!
-)
+if defined DEBUG echo [DEBUG] CI ID : !id_ci!
 
 if "!id_ci!"=="" (
     if defined DEBUG echo [DEBUG] Ativo nao localizado no InvGate pelo Serial Number !serial_number!. Abortando.
@@ -152,12 +145,32 @@ exit /b
 set "f_id=%~1"
 set "f_val=%~2"
 
-if defined DEBUG echo [DEBUG] Enviando Custom Field ID !f_id! com valor '!f_val!'...
 
-curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
-    -H "accept: application/json" ^
-    -H "Content-Type: application/json" ^
-    -H "Authorization: Bearer !token!" ^
-    -d "{\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}" >nul
+if defined DEBUG (
+    set "curl_flags=-v"
+    echo [DEBUG] ---------------------------------------------------
+    echo [DEBUG] Enviando Custom Field ID: !f_id!
+    echo [DEBUG] Valor: "!f_val!"
+    echo [DEBUG] Resposta da API:
+)
+
+:: Execução do CURL
+:: No modo DEBUG, removemos o ">nul" para que a resposta apareça na tela.
+if defined DEBUG (
+    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
+        -H "accept: application/json" ^
+        -H "Content-Type: application/json" ^
+        -H "Authorization: Bearer !token!" ^
+        -d "{\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}"
+    echo.
+    echo [DEBUG] ---------------------------------------------------
+) else (
+    :: Modo silencioso para produção
+    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
+        -H "accept: application/json" ^
+        -H "Content-Type: application/json" ^
+        -H "Authorization: Bearer !token!" ^
+        -d "{\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}" >nul
+)
 
 goto :eof
