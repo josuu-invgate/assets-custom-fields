@@ -42,8 +42,8 @@ set "val_ATB_TK180=empty"
 set "val_BTP_TK180=empty"
 set "val_Hardcopy=empty"
 
-:: Gerar Timestamp (Formato: YYYY-MM-DD)
-for /f "usebackq delims=" %%t in (`powershell -command "Get-Date -Format 'yyyy-MM-dd'"`) do (
+:: Gerar Timestamp no formato exigido pela API (ISO 8601: YYYY-MM-DDTHH:mm:ssZ)
+for /f "usebackq" %%t in (`powershell -command "(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')"`) do (
     set "val_Timestamp=%%t"
 )
 
