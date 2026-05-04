@@ -107,7 +107,7 @@ if "!token!"=="" (
 
 set "id_ci="
 set "full_url=%url_base%/public-api/assets-lite/?serial=!serial_number!"
-for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorization: Bearer !token!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { write-host 'EMPTY' }"') do (
+for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorization: Bearer !token!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { Write-Host EMPTY }"') do (
     set "res=%%i"
     if not "!res!"=="EMPTY" set "id_ci=!res!"
 )
