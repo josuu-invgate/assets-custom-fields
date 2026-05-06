@@ -29,6 +29,17 @@ Run `update_asset.bat` to update the asset.
 
 For debug mode: `update_asset.bat -d`
 
+### Generating an EXE for deployment
+
+Once the script has been tested and approved, it can be packaged as a standalone `.exe` using the included `criar_exe.bat` script. This uses **iexpress**, a tool built into Windows — no additional software required.
+
+1. Make sure `update_asset.bat` and `criar_exe.bat` are in the same folder.
+2. Run `criar_exe.bat` with a double-click.
+3. The file `update_asset.exe` will be generated in the same folder.
+4. Deploy `update_asset.exe` to the target machines using your preferred software deployment tool.
+
+> The generated `.exe` is self-contained and can be executed silently without a visible CMD window.
+
 ### Configuration
 
 See "AREA DE CONFIGURACAO" area for configuration details. It includes paths, API credentials, and field IDs.
@@ -64,6 +75,17 @@ Ejecuta `update_asset.bat` para actualizar el activo.
 
 Para modo debug: `update_asset.bat -d`
 
+### Generación de EXE para despliegue
+
+Una vez que el script ha sido probado y aprobado, puede empaquetarse como `.exe` usando el script incluido `criar_exe.bat`. Utiliza **iexpress**, una herramienta nativa de Windows — sin instalación adicional.
+
+1. Asegúrate de que `update_asset.bat` y `criar_exe.bat` estén en la misma carpeta.
+2. Ejecuta `criar_exe.bat` con doble clic.
+3. El archivo `update_asset.exe` se generará en la misma carpeta.
+4. Despliega `update_asset.exe` en los equipos destino usando tu herramienta de despliegue preferida.
+
+> El `.exe` generado es autónomo y puede ejecutarse de forma silenciosa sin ventana CMD visible.
+
 ### Configuración
 
 Ver la "AREA DE CONFIGURACAO" para detalles de configuración. Incluye rutas, credenciales de API e IDs de campos.
@@ -98,6 +120,17 @@ O script `update_asset.bat` lê a configuração de "AREA DE CONFIGURACAO", extr
 Execute `update_asset.bat` para atualizar o ativo.
 
 Para modo debug: `update_asset.bat -d`
+
+### Geração do EXE para implantação
+
+Após o script ser testado e aprovado, ele pode ser empacotado como `.exe` utilizando o script incluso `criar_exe.bat`. Ele usa o **iexpress**, ferramenta nativa do Windows — sem necessidade de instalação adicional.
+
+1. Certifique-se de que `update_asset.bat` e `criar_exe.bat` estejam na mesma pasta.
+2. Execute `criar_exe.bat` com um duplo clique.
+3. O arquivo `update_asset.exe` será gerado na mesma pasta.
+4. Implante o `update_asset.exe` nos computadores de destino usando a ferramenta de implantação de sua preferência.
+
+> O `.exe` gerado é autônomo e pode ser executado de forma silenciosa, sem janela do CMD visível.
 
 ### Configuração
 
