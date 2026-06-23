@@ -2,24 +2,16 @@
 setlocal enabledelayedexpansion
 
 :: ==============================================================================
-:: AREA DE CONFIGURACAO
+:: AREA DE CONFIGURACAO - RIACHUELO
 :: ==============================================================================
 
-:: 1. Caminho do arquivo properties local
-set "properties_file=C:\pm.properties.txt"
+:: 1. Credenciais e API do InvGate
+set "url_base=https://presales18.is.cloud.invgate.net"
+set "client_id=ObBPLjdLJysi80D6KXHnVIdzhzT7QkVL453iKdLa"
+set "client_secret=b2bqApTM8V8HBifiQ6MBBTeZ9wU7zNdgPecrPruoll2K0akgzhhdsLFm1ZRmUJujOQIvuw24HWuKDJzaB1KbS4SXVjvKZaj7aG11YEnEGjTT6pQB698hy7aefqleMeM2"
 
-:: 2. Credenciais e API do InvGate
-set "url_base=https://your-instance.invgate.net"
-set "client_id=YOUR_CLIENT_ID"
-set "client_secret=YOUR_CLIENT_SECRET"
-
-:: 3. IDs dos Custom Fields no InvGate (Substitua pelos IDs reais do seu ambiente)
-set "id_field_Boardpass=01"
-set "id_field_Bagtag=02"
-set "id_field_ATB_TK180=03"
-set "id_field_BTP_TK180=04"
-set "id_field_Hardcopy=05"
-set "id_field_Timestamp=06"
+:: 2. ID do Custom Field no InvGate (Distinguished-Name)
+set "id_field_DN=16"
 
 :: ==============================================================================
 :: MODO DEBUG
@@ -31,48 +23,21 @@ if /I "%~1"=="-d" (
 )
 
 :: ==============================================================================
-:: SECAO 1: EXTRACAO DE DADOS
+:: SECAO 1: EXTRACAO DO DISTINGUISHED-NAME (REGISTRO)
 :: ==============================================================================
 
-:: Definir valores padrao como vazios. 
-:: O DVN diz: "Remocao do codigo do asset quando nao encontrado"
-set "val_Boardpass=empty"
-set "val_Bagtag=empty"
-set "val_ATB_TK180=empty"
-set "val_BTP_TK180=empty"
-set "val_Hardcopy=empty"
+:: Valor padrao vazio caso a chave nao exista
+set "val_DN=empty"
 
-:: Gerar Timestamp no formato exigido pela API (ISO 8601: YYYY-MM-DDTHH:mm:ssZ)
-for /f "usebackq" %%t in (`powershell -command "(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')"`) do (
-    set "val_Timestamp=%%t"
-)
-
-if exist "%properties_file%" (
-    if defined DEBUG echo [DEBUG] Lendo arquivo: %properties_file%
-
-    :: Busca sequencial e resiliente para os 5 tipos de impressoras (DVN Secao 5)
-    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_Boardpass.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_Boardpass=%%v"
-    
-    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_Bagtag.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_Bagtag=%%v"
-    
-    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_ATB-TK180.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_ATB_TK180=%%v"
-    
-    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_BTP-TK180.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_BTP_TK180=%%v"
-    
-    for /f "tokens=2 delims==" %%v in ('findstr /C:"hostaccess.sjpm.SESSION_HARDCOPY.commlink.JSAPI.lineIATA" "%properties_file%" 2^>nul') do set "val_Hardcopy=%%v"
-
-) else (
-    if defined DEBUG echo [DEBUG] Arquivo %properties_file% nao encontrado. Valores serao reportados vazios ao asset.
+:: Le a chave do registro e extrai apenas o valor (CN=...,DC=net).
+:: A linha retornada e: "Distinguished-Name    REG_SZ    CN=...,OU=Tier 2,...,DC=net"
+:: tokens=2,* -> %%a=REG_SZ ; %%b=resto da linha (o valor completo, inclusive espacos).
+for /f "tokens=2,*" %%a in ('reg query "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Group Policy\State\Machine" /v Distinguished-Name 2^>nul ^| findstr /C:"Distinguished-Name"') do (
+    set "val_DN=%%b"
 )
 
 if defined DEBUG (
-    echo [DEBUG] Resultados encontrados:
-    echo [DEBUG] Boardpass  : !val_Boardpass!
-    echo [DEBUG] Bagtag     : !val_Bagtag!
-    echo [DEBUG] ATB-TK180  : !val_ATB_TK180!
-    echo [DEBUG] BTP-TK180  : !val_BTP_TK180!
-    echo [DEBUG] Hardcopy   : !val_Hardcopy!
-    echo [DEBUG] Time Stamp : !val_Timestamp!
+    echo [DEBUG] Distinguished-Name : !val_DN!
 )
 
 :: ==============================================================================
@@ -126,13 +91,8 @@ if "!id_ci!"=="" (
 if defined DEBUG (
     echo [DEBUG] Enviando dados a CI- !id_ci! ...
 )
-:: Chamando a funcao de envio para cada um dos 5 tipos
-call :SendToInvGate "%id_field_Boardpass%" "!val_Boardpass!"
-call :SendToInvGate "%id_field_Bagtag%" "!val_Bagtag!"
-call :SendToInvGate "%id_field_ATB_TK180%" "!val_ATB_TK180!"
-call :SendToInvGate "%id_field_BTP_TK180%" "!val_BTP_TK180!"
-call :SendToInvGate "%id_field_Hardcopy%" "!val_Hardcopy!"
-call :SendToInvGate "%id_field_Timestamp%" "!val_Timestamp!"
+
+call :SendToInvGate "%id_field_DN%" "!val_DN!"
 
 if defined DEBUG echo [DEBUG] Processo concluido com sucesso.
 exit /b
