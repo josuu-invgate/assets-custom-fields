@@ -40,6 +40,27 @@ Once the script has been tested and approved, it can be packaged as a standalone
 
 > The generated `.exe` is self-contained and can be executed silently without a visible CMD window.
 
+### Deploying via Microsoft Intune (Win32 App)
+
+To deploy via Intune, use the included `criar_intunewin.bat` script to package the app in `.intunewin` format using Microsoft's official **Win32 Content Prep Tool** (downloaded automatically if not present).
+
+**Recommended order:**
+```
+1. Test update_asset.bat locally
+2. Run criar_exe.bat   → generates update_asset.exe
+3. Run criar_intunewin.bat → generates update_asset.intunewin
+4. Upload to Intune
+```
+
+**Intune configuration (after upload):**
+| Field | Value |
+|---|---|
+| App type | Windows app (Win32) |
+| Install command | `cmd /c update_asset.exe` |
+| Run as | System |
+| Architecture | 64-bit |
+| Detection rule | Per your environment |
+
 ### Configuration
 
 See "AREA DE CONFIGURACAO" area for configuration details. It includes paths, API credentials, and field IDs.
@@ -86,6 +107,27 @@ Una vez que el script ha sido probado y aprobado, puede empaquetarse como `.exe`
 
 > El `.exe` generado es autónomo y puede ejecutarse de forma silenciosa sin ventana CMD visible.
 
+### Despliegue vía Microsoft Intune (Win32 App)
+
+Para desplegar vía Intune, usa el script incluido `criar_intunewin.bat`. Empaqueta la app en formato `.intunewin` usando la herramienta oficial de Microsoft (**Win32 Content Prep Tool**), descargada automáticamente si no está presente.
+
+**Orden recomendado:**
+```
+1. Probar update_asset.bat localmente
+2. Ejecutar criar_exe.bat      → genera update_asset.exe
+3. Ejecutar criar_intunewin.bat → genera update_asset.intunewin
+4. Subir a Intune
+```
+
+**Configuración en Intune (al subir el paquete):**
+| Campo | Valor |
+|---|---|
+| Tipo de app | Windows app (Win32) |
+| Comando instalar | `cmd /c update_asset.exe` |
+| Ejecutar como | System |
+| Arquitectura | 64-bit |
+| Regla de detección | Según tu entorno |
+
 ### Configuración
 
 Ver la "AREA DE CONFIGURACAO" para detalles de configuración. Incluye rutas, credenciales de API e IDs de campos.
@@ -131,6 +173,27 @@ Após o script ser testado e aprovado, ele pode ser empacotado como `.exe` utili
 4. Implante o `update_asset.exe` nos computadores de destino usando a ferramenta de implantação de sua preferência.
 
 > O `.exe` gerado é autônomo e pode ser executado de forma silenciosa, sem janela do CMD visível.
+
+### Implantação via Microsoft Intune (Win32 App)
+
+Para implantar via Intune, utilize o script incluso `criar_intunewin.bat`. Ele empacota o app no formato `.intunewin` usando a ferramenta oficial da Microsoft (**Win32 Content Prep Tool**), baixada automaticamente caso não esteja presente.
+
+**Ordem recomendada:**
+```
+1. Testar o update_asset.bat localmente
+2. Executar criar_exe.bat       → gera update_asset.exe
+3. Executar criar_intunewin.bat → gera update_asset.intunewin
+4. Fazer upload no Intune
+```
+
+**Configuração no Intune (ao fazer upload do pacote):**
+| Campo | Valor |
+|---|---|
+| Tipo de app | Windows app (Win32) |
+| Comando de instalação | `cmd /c update_asset.exe` |
+| Executar como | System |
+| Arquitetura | 64-bit |
+| Regra de detecção | Conforme seu ambiente |
 
 ### Configuração
 

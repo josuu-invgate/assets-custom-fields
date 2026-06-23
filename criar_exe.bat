@@ -105,7 +105,7 @@ echo [2/4] Criando arquivo de configuracao do iexpress...
     echo FinishMessage=
     echo TargetName=%ARQUIVO_EXE%
     echo FriendlyName=Update Asset - InvGate
-    echo AppLaunched=cmd /c update_asset.bat
+    echo AppLaunched=powershell -WindowStyle Hidden -NonInteractive -Command "cmd /c update_asset.bat"
     echo PostInstallCmd=^<None^>
     echo AdminQuietInstCmd=
     echo UserQuietInstCmd=
