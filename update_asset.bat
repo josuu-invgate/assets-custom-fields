@@ -6,9 +6,9 @@ setlocal enabledelayedexpansion
 :: ==============================================================================
 
 :: 1. Credenciais e API do InvGate
-set "url_base=https://presales18.is.cloud.invgate.net"
-set "client_id=ObBPLjdLJysi80D6KXHnVIdzhzT7QkVL453iKdLa"
-set "client_secret=b2bqApTM8V8HBifiQ6MBBTeZ9wU7zNdgPecrPruoll2K0akgzhhdsLFm1ZRmUJujOQIvuw24HWuKDJzaB1KbS4SXVjvKZaj7aG11YEnEGjTT6pQB698hy7aefqleMeM2"
+set "url_base=https://api.invgate.com"
+set "client_id=CLIENT_ID_AQUI"
+set "client_secret=CLIENT_SECRET_AQUI"
 
 :: 2. ID do Custom Field no InvGate (Distinguished-Name)
 set "id_field_DN=16"
