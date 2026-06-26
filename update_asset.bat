@@ -11,7 +11,7 @@ set "client_id=CLIENT_ID_AQUI"
 set "client_secret=CLIENT_SECRET_AQUI"
 
 :: 2. ID do Custom Field no InvGate (Distinguished-Name)
-set "id_field_DN=16"
+set "id_field_DN=10"
 
 :: ==============================================================================
 :: MODO DEBUG
@@ -22,12 +22,34 @@ if /I "%~1"=="-d" (
     echo [DEBUG] Modo Debug Ativado.
 )
 
+:: Mascara parcial do secret para nao expor a credencial completa no log
+set "secret_mask=%client_secret:~0,6%********%client_secret:~-4%"
+
+if defined DEBUG (
+    echo [DEBUG] ===================================================
+    echo [DEBUG] CONFIGURACAO
+    echo [DEBUG]   url_base      : %url_base%
+    echo [DEBUG]   client_id     : %client_id%
+    echo [DEBUG]   client_secret : !secret_mask!
+    echo [DEBUG]   id_field_DN   : %id_field_DN%
+    echo [DEBUG] ===================================================
+)
+
 :: ==============================================================================
 :: SECAO 1: EXTRACAO DO DISTINGUISHED-NAME (REGISTRO)
 :: ==============================================================================
 
 :: Valor padrao vazio caso a chave nao exista
 set "val_DN=empty"
+
+if defined DEBUG (
+    echo [DEBUG] ---------------------------------------------------
+    echo [DEBUG] [REG] Lendo chave do registro:
+    echo [DEBUG] [REG]   HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Group Policy\State\Machine /v Distinguished-Name
+    echo [DEBUG] [REG] Saida bruta do reg query:
+    reg query "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Group Policy\State\Machine" /v Distinguished-Name 2>&1
+    echo [DEBUG] ---------------------------------------------------
+)
 
 :: Le a chave do registro e extrai apenas o valor (CN=...,DC=net).
 :: A linha retornada e: "Distinguished-Name    REG_SZ    CN=...,OU=Tier 2,...,DC=net"
@@ -37,7 +59,7 @@ for /f "tokens=2,*" %%a in ('reg query "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Wi
 )
 
 if defined DEBUG (
-    echo [DEBUG] Distinguished-Name : !val_DN!
+    echo [DEBUG] [REG] Distinguished-Name extraido : !val_DN!
 )
 
 :: ==============================================================================
@@ -47,22 +69,57 @@ if defined DEBUG (
 set "hostname=%COMPUTERNAME%"
 for /f "usebackq delims=" %%s in (`powershell -command "(Get-CimInstance Win32_Bios).SerialNumber.Trim()" 2^>nul`) do set "serial_number=%%s"
 
-if defined DEBUG echo [DEBUG] Hostname : !hostname!
+if defined DEBUG (
+    echo [DEBUG] ---------------------------------------------------
+    echo [DEBUG] [SYS] Hostname      : !hostname!
+    echo [DEBUG] [SYS] Serial Number : !serial_number!
+)
 
-:: Obter Token OAuth2 do InvGate
-for /f "delims=" %%a in ('curl -s --location "%url_base%/oauth2/token/" ^
+:: --- Obter Token OAuth2 do InvGate ---
+:: Capturamos o CORPO da resposta num arquivo temporario e o codigo HTTP via -w,
+:: para conseguir mostrar exatamente o que o servidor responde quando ha erro.
+set "auth_response_file=%TEMP%\invgate_auth_%RANDOM%.json"
+set "auth_http="
+
+if defined DEBUG (
+    echo [DEBUG] ---------------------------------------------------
+    echo [DEBUG] [AUTH] Requisicao de Token OAuth2
+    echo [DEBUG] [AUTH]   URL    : %url_base%/oauth2/token/
+    echo [DEBUG] [AUTH]   Metodo : POST  ^(Content-Type: x-www-form-urlencoded^)
+    echo [DEBUG] [AUTH]   Body   : client_id=%client_id%^&client_secret=!secret_mask!^&grant_type=client_credentials
+)
+
+for /f "delims=" %%h in ('curl -s -o "!auth_response_file!" -w "%%{http_code}" --location "%url_base%/oauth2/token/" ^
     --header "Content-Type: application/x-www-form-urlencoded" ^
     --data-urlencode "client_id=%client_id%" ^
     --data-urlencode "client_secret=%client_secret%" ^
-    --data-urlencode "grant_type=client_credentials" ^
-    ^| powershell -command "$input | ConvertFrom-Json | Select-Object -ExpandProperty access_token" 2^>nul') do (
-    set "token=%%a"
+    --data-urlencode "grant_type=client_credentials"') do set "auth_http=%%h"
+
+if defined DEBUG (
+    echo [DEBUG] [AUTH]   HTTP Status: !auth_http!
+    echo [DEBUG] [AUTH]   Resposta bruta do servidor:
+    echo [DEBUG] -------------------- BODY --------------------------
+    if exist "!auth_response_file!" ( type "!auth_response_file!" ) else ( echo ^(sem corpo / curl nao executou^) )
+    echo.
+    echo [DEBUG] ---------------------------------------------------
 )
 
-if defined DEBUG echo [DEBUG] Autenticando ...
+:: Extrai o token a partir da resposta salva
+set "token="
+for /f "delims=" %%a in ('type "!auth_response_file!" 2^>nul ^| powershell -command "$input | ConvertFrom-Json | Select-Object -ExpandProperty access_token" 2^>nul') do set "token=%%a"
+
+del "!auth_response_file!" 2>nul
+
+if defined DEBUG (
+    if "!token!"=="" (
+        echo [DEBUG] [AUTH]   Token: ^(VAZIO - falha ao extrair access_token^)
+    ) else (
+        echo [DEBUG] [AUTH]   Token obtido: !token:~0,12!... ^(truncado^)
+    )
+)
 
 if "!token!"=="" (
-    if defined DEBUG echo [DEBUG] Erro de Autenticacao no InvGate. Abortando.
+    if defined DEBUG echo [DEBUG] [AUTH] Erro de Autenticacao no InvGate ^(HTTP !auth_http!^). Veja a resposta bruta acima. Abortando.
     exit /b
 )
 
@@ -72,15 +129,38 @@ if "!token!"=="" (
 
 set "id_ci="
 set "full_url=%url_base%/public-api/assets-lite/?serial=!serial_number!"
-for /f "delims=" %%i in ('curl -s --location "!full_url!" --header "Authorization: Bearer !token!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { Write-Host EMPTY }"') do (
+set "ci_response_file=%TEMP%\invgate_ci_%RANDOM%.json"
+set "ci_http="
+
+if defined DEBUG (
+    echo [DEBUG] ---------------------------------------------------
+    echo [DEBUG] [CI] Buscando ativo pelo Serial Number
+    echo [DEBUG] [CI]   URL           : !full_url!
+    echo [DEBUG] [CI]   Authorization : Bearer !token:~0,12!...
+)
+
+for /f "delims=" %%h in ('curl -s -o "!ci_response_file!" -w "%%{http_code}" --location "!full_url!" --header "Authorization: Bearer !token!"') do set "ci_http=%%h"
+
+if defined DEBUG (
+    echo [DEBUG] [CI]   HTTP Status: !ci_http!
+    echo [DEBUG] [CI]   Resposta bruta:
+    echo [DEBUG] -------------------- BODY --------------------------
+    if exist "!ci_response_file!" ( type "!ci_response_file!" ) else ( echo ^(sem corpo / curl nao executou^) )
+    echo.
+    echo [DEBUG] ---------------------------------------------------
+)
+
+for /f "delims=" %%i in ('type "!ci_response_file!" 2^>nul ^| powershell -command "$json = $input | ConvertFrom-Json; if($json.data.Count -gt 0){ $json.data[0].id } else { Write-Host EMPTY }" 2^>nul') do (
     set "res=%%i"
     if not "!res!"=="EMPTY" set "id_ci=!res!"
 )
 
-if defined DEBUG echo [DEBUG] CI ID : !id_ci!
+del "!ci_response_file!" 2>nul
+
+if defined DEBUG echo [DEBUG] [CI]   CI ID extraido: !id_ci!
 
 if "!id_ci!"=="" (
-    if defined DEBUG echo [DEBUG] Ativo nao localizado no InvGate pelo Serial Number !serial_number!. Abortando.
+    if defined DEBUG echo [DEBUG] [CI] Ativo nao localizado no InvGate pelo Serial Number !serial_number! ^(HTTP !ci_http!^). Abortando.
     exit /b
 )
 
@@ -89,6 +169,7 @@ if "!id_ci!"=="" (
 :: ==============================================================================
 
 if defined DEBUG (
+    echo [DEBUG] ---------------------------------------------------
     echo [DEBUG] Enviando dados a CI- !id_ci! ...
 )
 
@@ -104,24 +185,23 @@ exit /b
 :SendToInvGate
 set "f_id=%~1"
 set "f_val=%~2"
-
+set "payload={\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}"
 
 if defined DEBUG (
-    set "curl_flags=-v"
     echo [DEBUG] ---------------------------------------------------
-    echo [DEBUG] Enviando Custom Field ID: !f_id!
-    echo [DEBUG] Valor: "!f_val!"
-    echo [DEBUG] Resposta da API:
-)
-
-:: Execução do CURL
-:: No modo DEBUG, removemos o ">nul" para que a resposta apareça na tela.
-if defined DEBUG (
-    curl -s -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
+    echo [DEBUG] [SEND] Enviando Custom Field
+    echo [DEBUG] [SEND]   URL          : %url_base%/public-api/v2/custom-field-value-cis/
+    echo [DEBUG] [SEND]   Metodo       : POST
+    echo [DEBUG] [SEND]   Custom Field : !f_id!
+    echo [DEBUG] [SEND]   Valor        : "!f_val!"
+    echo [DEBUG] [SEND]   Payload      : !payload!
+    echo [DEBUG] [SEND]   Resposta da API:
+    echo [DEBUG] -------------------- BODY --------------------------
+    curl -s -w "\n[DEBUG] [SEND]   HTTP Status: %%{http_code}\n" -X "POST" "%url_base%/public-api/v2/custom-field-value-cis/" ^
         -H "accept: application/json" ^
         -H "Content-Type: application/json" ^
         -H "Authorization: Bearer !token!" ^
-        -d "{\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}"
+        -d "!payload!"
     echo.
     echo [DEBUG] ---------------------------------------------------
 ) else (
@@ -130,7 +210,7 @@ if defined DEBUG (
         -H "accept: application/json" ^
         -H "Content-Type: application/json" ^
         -H "Authorization: Bearer !token!" ^
-        -d "{\"custom_field_id\": !f_id!, \"ci_id\": !id_ci!, \"ci_type\": \"computer\", \"value\": \"!f_val!\"}" >nul
+        -d "!payload!" >nul
 )
 
 goto :eof
